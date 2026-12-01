@@ -1,0 +1,661 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Explainable DR Screening</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: editorial single column, one wide "workbench" section for the live screening demo.
+   Palette: clinical ink + paper, with a retinal vermilion used only for score/risk signals. */
+:root{
+  --bg:#f2f4f2; --surface:#ffffff; --surface-2:#e8ecea; --fg:#10201f; --muted:#52635f; --line:#cfd8d4;
+  --accent:#c8402a; --accent-fg:#ffffff; --accent-soft:#f6ddd7;
+  --teal:#1d6b66; --teal-soft:#d5e8e5;
+  --ok:#1d6b66; --warn:#b3261e;
+  --display:"Instrument Serif",Georgia,"Times New Roman",serif;
+  --body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0c1716; --surface:#13221f; --surface-2:#1a2d2a; --fg:#e6efec; --muted:#9bb0aa; --line:#2a403b;
+  --accent:#ef6a51; --accent-fg:#1a0b07; --accent-soft:#3a1d17;
+  --teal:#5fc2b8; --teal-soft:#16332f; --ok:#5fc2b8; --warn:#ff8a7a; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0c1716; --surface:#13221f; --surface-2:#1a2d2a; --fg:#e6efec; --muted:#9bb0aa; --line:#2a403b;
+  --accent:#ef6a51; --accent-fg:#1a0b07; --accent-soft:#3a1d17;
+  --teal:#5fc2b8; --teal-soft:#16332f; --ok:#5fc2b8; --warn:#ff8a7a; color-scheme:dark}
+
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:72px}
+body{background:var(--bg);color:var(--fg);font-family:var(--body);font-size:16px;line-height:1.6;margin:0;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:30}
+.wrap{max-width:1080px;margin:0 auto}
+a{color:var(--teal)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px;border-radius:2px}
+h1,h2,h3{font-family:var(--display);font-weight:400;line-height:1.08;text-wrap:balance;margin:0}
+h2{font-size:clamp(2rem,4.5vw,3rem);letter-spacing:-.01em}
+h3{font-size:1.5rem}
+p{margin:0}
+.eyebrow{font:500 .75rem/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.mono{font-family:var(--mono)}
+section{padding-block:clamp(56px,9vw,104px);border-top:1px solid var(--line)}
+.lead{font-size:1.15rem;color:var(--muted);max-width:62ch}
+.head{display:grid;gap:14px;margin-bottom:40px}
+
+/* nav */
+header.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--bg);border-bottom:1px solid var(--line);margin-inline:calc(-1*max(16px,env(safe-area-inset-left,0px)));padding-inline:max(16px,env(safe-area-inset-left,0px))}
+header.top .wrap{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:56px}
+.brand{font:500 .85rem var(--mono);letter-spacing:.04em;text-decoration:none;color:var(--fg);white-space:nowrap}
+.brand b{color:var(--accent);font-weight:500}
+nav{display:flex;gap:4px;overflow-x:auto;min-width:0}
+nav a{font-size:.875rem;color:var(--muted);text-decoration:none;padding:6px 10px;border-radius:6px;white-space:nowrap}
+nav a:hover{background:var(--surface-2);color:var(--fg)}
+
+/* hero */
+.hero{border-top:0;padding-block:clamp(48px,8vw,96px) clamp(48px,7vw,80px)}
+.hero .grid{display:grid;grid-template-columns:1.25fr 1fr;gap:clamp(28px,5vw,64px);align-items:center}
+.hero h1{font-size:clamp(2.6rem,7vw,5.2rem);letter-spacing:-.02em;margin-block:18px 22px}
+.hero h1 em{color:var(--accent);font-style:italic}
+.cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:30px}
+.btn{font:500 .95rem var(--body);padding:12px 20px;border-radius:8px;border:1px solid var(--fg);background:transparent;color:var(--fg);text-decoration:none;cursor:pointer;display:inline-block}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
+.btn:hover{filter:brightness(1.07)}
+.meta{display:flex;flex-wrap:wrap;gap:6px 22px;margin-top:36px;font:.8rem var(--mono);color:var(--muted)}
+
+/* score ladder (hero) */
+.ladder{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:24px;display:grid;gap:14px}
+.ladder .row{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;font-size:.95rem;padding-bottom:12px;border-bottom:1px dashed var(--line)}
+.ladder .row span.pts{font:500 1rem var(--mono);color:var(--accent)}
+.ladder .row small{display:block;color:var(--muted);font:.75rem var(--mono)}
+.meter{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;position:relative;margin-top:6px}
+.meter i{height:14px;background:var(--surface-2);border-radius:3px}
+.meter i.on{background:var(--accent)}
+.meter-lab{display:flex;justify-content:space-between;font:.72rem var(--mono);color:var(--muted)}
+.thr{position:absolute;left:calc(40% - 2px);top:-6px;bottom:-6px;width:2px;background:var(--fg)}
+.thr-tag{font:500 .7rem var(--mono);position:absolute;left:40%;top:-26px;transform:translateX(-50%);color:var(--fg);white-space:nowrap}
+.ladder .total{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.ladder .total b{font:400 2.4rem/1 var(--display)}
+
+/* stats */
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--surface)}
+.stat{padding:24px;border-right:1px solid var(--line);display:grid;gap:6px;align-content:start}
+.stat:last-child{border-right:0}
+.stat b{font:400 clamp(2.2rem,5vw,3.2rem)/1 var(--display);color:var(--accent)}
+.stat span{color:var(--muted);font-size:.9rem}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:clamp(24px,5vw,56px)}
+.two>*{min-width:0}
+.users{display:grid;gap:18px;margin-top:8px}
+.users div{padding-left:16px;border-left:3px solid var(--teal)}
+.users b{display:block}
+.users span{color:var(--muted);font-size:.95rem}
+.callout{background:var(--teal-soft);border-radius:12px;padding:24px;font-size:1.05rem}
+.callout b{font-family:var(--display);font-size:1.5rem;font-weight:400;display:block;margin-bottom:6px}
+
+/* tables */
+.tbl{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;font-size:.92rem}
+th,td{text-align:left;padding:12px 16px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font:500 .72rem var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);background:var(--surface-2);white-space:nowrap}
+tr:last-child td{border-bottom:0}
+td.num,th.num{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}
+tr.hl td{background:var(--teal-soft)}
+.chip{display:inline-block;font:500 .72rem var(--mono);letter-spacing:.06em;padding:3px 8px;border-radius:5px;white-space:nowrap}
+.chip.hi{background:var(--accent-soft);color:var(--warn)}
+.chip.lo{background:var(--teal-soft);color:var(--ok)}
+.chip.neutral{background:var(--surface-2);color:var(--muted)}
+tr.us td{font-weight:500}
+
+/* rules */
+.rules{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.rule{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:20px;display:grid;gap:10px;align-content:start}
+.rule .cond{font:500 .95rem var(--mono)}
+.rule .p{font:400 3rem/1 var(--display);color:var(--accent)}
+.rule p{font-size:.9rem;color:var(--muted)}
+.thrbox{margin-top:14px;padding:18px 20px;border:1px dashed var(--fg);border-radius:12px;display:flex;flex-wrap:wrap;gap:8px 28px;font:.9rem var(--mono);align-items:center}
+
+/* workbench */
+.bench{background:var(--surface);border:1px solid var(--line);border-radius:16px;display:grid;grid-template-columns:1fr 1.1fr;overflow:hidden}
+.bench>*{min-width:0}
+.bench form{padding:28px;display:grid;gap:16px;align-content:start;border-right:1px solid var(--line)}
+.bench .out{padding:28px;display:grid;gap:20px;align-content:start;background:var(--surface-2)}
+label{display:grid;gap:6px;font-size:.85rem;font-weight:500}
+input,select{font:400 1rem var(--body);padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--fg);width:100%;min-height:44px}
+.f2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.err{font:.78rem var(--mono);color:var(--warn);min-height:1em;font-weight:400}
+.presets{display:flex;flex-wrap:wrap;gap:6px}
+.presets button{font:.78rem var(--mono);padding:6px 10px;border:1px solid var(--line);background:var(--surface);color:var(--fg);border-radius:6px;cursor:pointer}
+.presets button:hover{border-color:var(--fg)}
+.verdict{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.verdict .big{font:400 clamp(2rem,4.5vw,2.8rem)/1 var(--display)}
+.verdict .big.hi{color:var(--accent)} .verdict .big.lo{color:var(--teal)}
+.score{font:500 .9rem var(--mono);color:var(--muted)}
+.score b{font:400 2.6rem/1 var(--display);color:var(--fg)}
+.brk{display:grid;gap:0;border:1px solid var(--line);border-radius:10px;background:var(--surface);overflow:hidden}
+.brk div{display:grid;grid-template-columns:1fr auto;gap:12px;padding:10px 14px;border-bottom:1px solid var(--line);font-size:.9rem}
+.brk div:last-child{border-bottom:0}
+.brk .met{font-weight:500}
+.brk .miss{color:var(--muted)}
+.brk .pt{font-family:var(--mono)}
+.brk .met .pt{color:var(--accent)}
+.reason{font-size:.95rem}
+.reason b{display:block;font:500 .72rem var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:2px}
+.rec{background:var(--accent-soft);border-radius:10px;padding:12px 14px;font-size:.92rem}
+.recorded{font:.78rem var(--mono);color:var(--muted)}
+
+/* combos */
+.combo-note{margin-bottom:16px;color:var(--muted);max-width:70ch}
+.yn{font-family:var(--mono);text-align:center}
+.yn.y{color:var(--accent);font-weight:500}
+.yn.n{color:var(--muted)}
+th.c,td.c{text-align:center}
+
+/* process */
+.sprints{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.sprint{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:22px;display:grid;gap:12px}
+.bar{height:10px;background:var(--surface-2);border-radius:5px;overflow:hidden}
+.bar i{display:block;height:100%;width:100%;background:var(--teal)}
+.sprint .n{font:.8rem var(--mono);color:var(--muted);display:flex;justify-content:space-between}
+.sprint ul{margin:0;padding-left:18px;color:var(--muted);font-size:.92rem}
+.stack{display:grid;gap:40px}
+.stack h3{margin-bottom:14px}
+.dod{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin:0;padding:0;list-style:none}
+.dod li{padding:16px;border:1px solid var(--line);border-radius:10px;background:var(--surface);font-size:.92rem}
+.dod li::before{content:"✓";color:var(--teal);font-weight:600;margin-right:8px}
+
+/* responsible */
+.cards4{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+.card{border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:22px;display:grid;gap:8px;align-content:start}
+.card h3{font-size:1.4rem}
+.card p{font-size:.92rem;color:var(--muted)}
+.limits{margin-top:28px;border:1px solid var(--accent);border-radius:12px;padding:22px 24px;background:var(--accent-soft)}
+.limits h3{margin-bottom:10px}
+.limits ul{margin:0;padding-left:20px;display:grid;gap:6px}
+
+/* team */
+.team{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}
+.person{border-top:3px solid var(--fg);padding-top:14px;display:grid;gap:6px;align-content:start}
+.person .role{font:500 .72rem var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--accent)}
+.person h3{font-size:1.5rem}
+.person .reg{font:.8rem var(--mono);color:var(--muted)}
+.person p{font-size:.92rem;color:var(--muted)}
+
+/* misc */
+details{border:1px solid var(--line);border-radius:10px;background:var(--surface);margin-bottom:10px}
+summary{cursor:pointer;padding:14px 18px;font-weight:500}
+details .in{padding:0 18px 18px;display:grid;gap:10px;font-size:.92rem}
+pre{margin:0;padding:18px;overflow-x:auto;background:var(--surface-2);border-radius:10px;font:.82rem/1.55 var(--mono)}
+.refs{font-size:.88rem;color:var(--muted);display:grid;gap:8px;padding-left:0;list-style:none}
+.refs li{overflow-wrap:anywhere}
+.future{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+footer{border-top:1px solid var(--line);padding-block:40px;font:.8rem/1.7 var(--mono);color:var(--muted)}
+.themebtn{font:500 .8rem var(--mono);background:transparent;color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:6px 10px;cursor:pointer}
+
+@media (max-width:860px){
+  .hero .grid,.two,.bench,.sprints{grid-template-columns:1fr}
+  .rules{grid-template-columns:1fr 1fr}
+  .bench form{border-right:0;border-bottom:1px solid var(--line)}
+  .stat{border-right:0;border-bottom:1px solid var(--line)} .stat:last-child{border-bottom:0}
+  .brand span{display:none}
+}
+@media (max-width:480px){ .rules{grid-template-columns:1fr} .f2{grid-template-columns:1fr} .bench form,.bench .out{padding:20px} }
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+
+/* ===== Colour layer ===== */
+:root{
+  --blue:#2563eb; --violet:#7c3aed; --amber:#e08a00; --green:#12a150; --pink:#db2777; --sky:#0891b2;
+  --t-blue:rgba(37,99,235,.09); --t-violet:rgba(124,58,237,.09); --t-amber:rgba(245,158,11,.13); --t-green:rgba(18,161,80,.09); --t-pink:rgba(219,39,119,.08); --t-sky:rgba(8,145,178,.09);
+  --grad:linear-gradient(100deg,#db2777,#7c3aed 55%,#2563eb);
+  --grad-warm:linear-gradient(100deg,#ef4444,#f59e0b);
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --blue:#6aa3ff; --violet:#b18cff; --amber:#ffb540; --green:#4ade80; --pink:#ff6fb0; --sky:#4cd6ee;
+  --t-blue:rgba(106,163,255,.12); --t-violet:rgba(177,140,255,.13); --t-amber:rgba(255,181,64,.11); --t-green:rgba(74,222,128,.10); --t-pink:rgba(255,111,176,.11); --t-sky:rgba(76,214,238,.10);
+  --grad:linear-gradient(100deg,#ff6fb0,#b18cff 55%,#6aa3ff);
+  --ok:#4ade80; --warn:#ff8a7a; --accent-soft:#4a1f2e; --teal-soft:#123a2a}}
+:root[data-theme="dark"]{
+  --blue:#6aa3ff; --violet:#b18cff; --amber:#ffb540; --green:#4ade80; --pink:#ff6fb0; --sky:#4cd6ee;
+  --t-blue:rgba(106,163,255,.12); --t-violet:rgba(177,140,255,.13); --t-amber:rgba(255,181,64,.11); --t-green:rgba(74,222,128,.10); --t-pink:rgba(255,111,176,.11); --t-sky:rgba(76,214,238,.10);
+  --grad:linear-gradient(100deg,#ff6fb0,#b18cff 55%,#6aa3ff);
+  --ok:#4ade80; --warn:#ff8a7a; --accent-soft:#4a1f2e; --teal-soft:#123a2a}
+:root{--ok:#12803f;--teal-soft:#d6f3e2}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--ok:#4ade80;--teal-soft:#123a2a}}
+:root[data-theme="dark"]{--ok:#4ade80;--teal-soft:#123a2a}
+
+body{overflow-x:clip}
+section{position:relative;border-top:0;clip-path:inset(0 -100vmax)}
+section::before{content:"";position:absolute;inset:0 -100vmax;background:var(--tint,transparent);z-index:-1}
+.hero{--tint:radial-gradient(60% 90% at 8% 0%,var(--t-pink),transparent 70%),radial-gradient(50% 80% at 95% 10%,var(--t-blue),transparent 70%),radial-gradient(40% 60% at 60% 100%,var(--t-amber),transparent 70%)}
+#problem{--tint:var(--t-blue)} #rules{--tint:var(--t-amber)} #try{--tint:var(--t-violet)} #tests{--tint:var(--t-green)} #process{--tint:var(--t-sky)} #ethics{--tint:var(--t-pink)} #team{--tint:var(--t-violet)}
+
+/* eyebrows per section */
+.hero .eyebrow{color:var(--pink)} #problem .eyebrow{color:var(--blue)} #rules .eyebrow{color:var(--amber)} #try .eyebrow{color:var(--violet)} #tests .eyebrow{color:var(--green)} #process .eyebrow{color:var(--sky)} #ethics .eyebrow{color:var(--pink)} #team .eyebrow{color:var(--violet)}
+.eyebrow{font-weight:600}
+
+/* header, brand, buttons */
+header.top{border-bottom:3px solid transparent;border-image:var(--grad) 1}
+.brand b{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+nav a:nth-child(1):hover{background:var(--t-blue);color:var(--blue)} nav a:nth-child(2):hover{background:var(--t-amber);color:var(--amber)} nav a:nth-child(3):hover{background:var(--t-violet);color:var(--violet)} nav a:nth-child(4):hover{background:var(--t-green);color:var(--green)} nav a:nth-child(5):hover{background:var(--t-sky);color:var(--sky)} nav a:nth-child(6):hover{background:var(--t-pink);color:var(--pink)} nav a:nth-child(7):hover{background:var(--t-violet);color:var(--violet)}
+.hero h1 em{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent;padding-right:.08em}
+.btn.primary{background:var(--grad);border-color:transparent;color:#fff;box-shadow:0 8px 22px -8px var(--violet)}
+.btn:not(.primary){border-color:var(--violet);color:var(--violet)}
+.meta span:nth-child(1){color:var(--pink)} .meta span:nth-child(2){color:var(--violet)} .meta span:nth-child(3){color:var(--blue)} .meta span:nth-child(4){color:var(--amber)}
+
+/* ladder */
+.ladder{border:0;box-shadow:0 20px 50px -20px var(--violet),0 0 0 1px var(--line);position:relative;overflow:hidden}
+.ladder::before{content:"";position:absolute;inset:0 0 auto;height:6px;background:var(--grad)}
+.ladder .row:nth-of-type(1) .pts{color:var(--blue)} .ladder .row:nth-of-type(2) .pts{color:var(--green)} .ladder .row:nth-of-type(3) .pts{color:var(--pink)} .ladder .row:nth-of-type(4) .pts{color:var(--amber)}
+.meter i:nth-of-type(1).on{background:#22c55e} .meter i:nth-of-type(2).on{background:#84cc16} .meter i:nth-of-type(3).on{background:#f59e0b} .meter i:nth-of-type(4).on{background:#f97316} .meter i:nth-of-type(5).on{background:#ef4444}
+.chip.hi{background:#fde0e0;color:#b3261e} .chip.lo{background:var(--teal-soft);color:var(--ok)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .chip.hi{background:#4a1f2e;color:#ff9a9a}}
+:root[data-theme="dark"] .chip.hi{background:#4a1f2e;color:#ff9a9a}
+
+/* stats */
+.stat:nth-child(1){background:var(--t-pink)} .stat:nth-child(1) b{color:var(--pink)}
+.stat:nth-child(2){background:var(--t-amber)} .stat:nth-child(2) b{color:var(--amber)}
+.stat:nth-child(3){background:var(--t-violet)} .stat:nth-child(3) b{color:var(--violet)}
+.users div:nth-child(1){border-color:var(--blue)} .users div:nth-child(2){border-color:var(--pink)} .users div:nth-child(3){border-color:var(--green)}
+.callout{background:var(--grad);color:#fff} .callout b{color:#fff}
+th{background:var(--t-violet);color:var(--violet)}
+tr.us td{background:var(--t-green)}
+
+/* rules */
+.rule{border:0;border-top:6px solid var(--c);background:var(--surface);box-shadow:0 12px 28px -18px var(--c),0 0 0 1px var(--line)}
+.rule .p,.rule .cond{color:var(--c)}
+.rule:nth-child(1){--c:var(--blue)} .rule:nth-child(2){--c:var(--green)} .rule:nth-child(3){--c:var(--pink)} .rule:nth-child(4){--c:var(--amber)}
+.thrbox{border-color:var(--violet);background:var(--surface)}
+.thrbox b:nth-of-type(1){color:#ef4444} .thrbox b:nth-of-type(2){color:var(--green)}
+pre{background:var(--t-violet)}
+
+/* demo */
+.bench{box-shadow:0 24px 60px -30px var(--violet);border-color:var(--violet)}
+.bench .out{background:var(--t-violet)}
+.bench form{background:var(--surface)}
+input:focus,select:focus{border-color:var(--violet);outline:3px solid var(--t-violet)}
+.verdict .big.hi{color:#ef4444} .verdict .big.lo{color:var(--green)}
+.brk .met:nth-child(1) .pt{color:var(--blue)} .brk .met:nth-child(2) .pt{color:var(--green)} .brk .met:nth-child(3) .pt{color:var(--pink)} .brk .met:nth-child(4) .pt{color:var(--amber)}
+.brk .met{background:var(--t-amber)}
+.rec{background:var(--t-pink);border-left:4px solid var(--pink)}
+.yn.y{color:var(--pink)}
+tr.hl td{background:var(--t-violet)}
+
+/* process */
+.sprint:nth-child(1){border-top:6px solid var(--blue)} .sprint:nth-child(2){border-top:6px solid var(--violet)}
+.sprint:nth-child(1) .bar i{background:var(--blue)} .sprint:nth-child(2) .bar i{background:var(--violet)}
+.bar i{background:var(--grad)}
+.dod li:nth-child(1){border-color:var(--blue)} .dod li:nth-child(2){border-color:var(--violet)} .dod li:nth-child(3){border-color:var(--amber)} .dod li:nth-child(4){border-color:var(--green)}
+.dod li::before{color:var(--green)}
+
+/* cards, team */
+.cards4 .card{border:0;border-top:6px solid var(--c);box-shadow:0 0 0 1px var(--line)}
+.cards4 .card h3{color:var(--c)}
+.cards4 .card:nth-child(1){--c:var(--pink)} .cards4 .card:nth-child(2){--c:var(--blue)} .cards4 .card:nth-child(3){--c:var(--amber)} .cards4 .card:nth-child(4){--c:var(--green)}
+.limits{border-color:var(--pink);background:var(--t-pink)}
+.person{border-top:6px solid var(--c)} .person .role{color:var(--c)}
+.person:nth-child(1){--c:var(--pink)} .person:nth-child(2){--c:var(--blue)} .person:nth-child(3){--c:var(--green)} .person:nth-child(4){--c:var(--amber)}
+.future .card:nth-child(1){border-left:6px solid var(--blue)} .future .card:nth-child(2){border-left:6px solid var(--green)} .future .card:nth-child(3){border-left:6px solid var(--amber)} .future .card:nth-child(4){border-left:6px solid var(--pink)}
+footer{background:var(--grad);color:#fff;border:0;clip-path:inset(0 -100vmax);box-shadow:0 0 0 100vmax transparent}
+footer .wrap{color:#fff}
+h2{background:none}
+</style>
+
+<header class="top"><div class="wrap">
+  <a class="brand" href="#top"><b>●</b> TechTonic <span>/ Explainable DR</span></a>
+  <nav aria-label="Sections">
+    <a href="#problem">Problem</a><a href="#rules">Rules</a><a href="#try">Try it</a><a href="#tests">Testing</a><a href="#process">Process</a><a href="#ethics">Ethics</a><a href="#team">Team</a>
+  </nav>
+  <button class="themebtn" id="themebtn" type="button" aria-label="Toggle colour theme">Theme</button>
+</div></header>
+
+<main id="top" class="wrap">
+
+<section class="hero"><div class="grid">
+  <div>
+    <p class="eyebrow">Diabetic retinopathy · Rural India · Software Development Practices</p>
+    <h1>A screening result should arrive with its <em>reasons</em>.</h1>
+    <p class="lead">Explainable AI for Diabetic Retinopathy Screening is a transparent, rule-based prototype. A health worker enters six details, and the program returns a risk score, the exact points behind it and a clear next step.</p>
+    <div class="cta"><a class="btn primary" href="#try">Try the screening</a><a class="btn" href="#rules">See the four rules</a></div>
+    <div class="meta"><span>Team TechTonic</span><span>26CS101</span><span>Sri Krishna College of Engineering and Technology</span><span>November 2026</span></div>
+  </div>
+  <aside class="ladder" aria-label="Example score: Kumar's four rule results add up to a score of 5, HIGH RISK, on a maximum of 5">
+    <p class="eyebrow">Worked example · test case 4</p>
+    <div class="row"><div>Age 62<small>Age ≥ 50</small></div><span class="pts">+1</span></div>
+    <div class="row"><div>15 years with diabetes<small>Years ≥ 10</small></div><span class="pts">+1</span></div>
+    <div class="row"><div>Blurred vision<small>Symptom, highest weight</small></div><span class="pts">+2</span></div>
+    <div class="row"><div>Poor sugar control<small>Sugar = Poor</small></div><span class="pts">+1</span></div>
+    <div style="position:relative;padding-top:22px">
+      <span class="thr-tag">threshold 3</span>
+      <div class="meter"><span class="thr"></span><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></div>
+    </div>
+    <div class="total"><span class="chip hi">HIGH RISK</span><span class="mono">score <b>5</b> / 5</span></div>
+  </aside>
+</div></section>
+
+<section id="problem">
+  <div class="head"><p class="eyebrow">The problem</p><h2>Vision loss that starts without symptoms</h2>
+  <p class="lead">Long-term high blood sugar damages the small vessels of the retina. Early on there may be nothing to notice. By the time vision blurs, the damage can be permanent.</p></div>
+  <div class="stats">
+    <div class="stat"><b>12–18%</b><span>of Indian patients with diabetes show diabetic retinopathy [1]</span></div>
+    <div class="stat"><b>Few</b><span>eye specialists within reach of rural patients, with long travel and follow-up gaps</span></div>
+    <div class="stat"><b>Black box</b><span>Deep-learning tools often give a label with no reason a health worker can check</span></div>
+  </div>
+  <div class="two" style="margin-top:48px">
+    <div>
+      <h3>Who it is for</h3>
+      <div class="users" style="margin-top:18px">
+        <div><b>Community health workers</b><span>Primary-care staff doing preliminary screening in rural areas.</span></div>
+        <div><b>People with diabetes</b><span>Anyone who wants to understand their risk and the reasons behind it.</span></div>
+        <div><b>Students and evaluators</b><span>Those studying how transparent decision logic is built into a program.</span></div>
+      </div>
+    </div>
+    <div class="callout"><b>Why explainability matters</b>A result that can be explained is easier for a health worker to check, for a patient to accept and for a supervisor to audit. This project uses the simplest form: every point in the score traces back to a stated condition.</div>
+  </div>
+  <div class="tbl" style="margin-top:48px"><table>
+    <thead><tr><th>Approach</th><th>Strengths</th><th>Limitations</th></tr></thead>
+    <tbody>
+      <tr><td>Manual screening by an eye specialist</td><td>Accurate and clinically trusted.</td><td>Few specialists in rural areas; long waits and travel.</td></tr>
+      <tr><td>Image-based deep learning [1][2]</td><td>Screens many patients quickly from retinal photographs.</td><td>Needs cameras and trained operators; reasoning often hidden.</td></tr>
+      <tr class="us"><td>Transparent rule-based score (this project)</td><td>Simple, fast, every step explainable.</td><td>Not clinically validated; does not read retinal images.</td></tr>
+    </tbody></table></div>
+</section>
+
+<section id="rules">
+  <div class="head"><p class="eyebrow">The logic</p><h2>Four rules, one threshold</h2>
+  <p class="lead">The score starts at 0. Each rule that is met adds a fixed number of points. A total of 3 or more is HIGH RISK. The maximum is 5.</p></div>
+  <div class="rules">
+    <div class="rule"><span class="cond">Age ≥ 50</span><span class="p">+1</span><p>Risk of eye complications is generally higher in older people with diabetes.</p></div>
+    <div class="rule"><span class="cond">Diabetes ≥ 10 years</span><span class="p">+1</span><p>A longer duration gives more time for the retinal vessels to be damaged.</p></div>
+    <div class="rule"><span class="cond">Blurred vision = Yes</span><span class="p">+2</span><p>A symptom that may mean the eye is already affected, so it carries the most weight.</p></div>
+    <div class="rule"><span class="cond">Sugar control = Poor</span><span class="p">+1</span><p>Persistently high blood sugar is a recognised factor in damage to small vessels.</p></div>
+  </div>
+  <div class="thrbox"><span>RiskScore ≥ 3 → <b style="color:var(--accent)">HIGH RISK</b></span><span>RiskScore &lt; 3 → <b style="color:var(--teal)">LOW RISK</b></span><span style="color:var(--muted)">Points and threshold are team design choices, not clinically validated.</span></div>
+
+  <div class="two" style="margin-top:56px">
+    <div>
+      <h3 style="margin-bottom:14px">Pseudocode</h3>
+      <pre>INPUT Name, Age, YearsOfDiabetes,
+      BlurredVision, SugarControl, RetinalStatus
+SET RiskScore = 0
+
+IF Age >= 50 THEN
+    RiskScore = RiskScore + 1
+IF YearsOfDiabetes >= 10 THEN
+    RiskScore = RiskScore + 1
+IF BlurredVision = "Yes" THEN
+    RiskScore = RiskScore + 2
+IF SugarControl = "Poor" THEN
+    RiskScore = RiskScore + 1
+
+DISPLAY Factors, RiskScore
+IF RiskScore >= 3 THEN
+    DISPLAY "HIGH RISK"
+ELSE
+    DISPLAY "LOW RISK"
+DISPLAY "Consult a healthcare professional"</pre>
+    </div>
+    <div>
+      <h3 style="margin-bottom:14px">Inputs the program records</h3>
+      <div class="tbl"><table>
+        <thead><tr><th>Variable</th><th>Type</th><th>Scored</th></tr></thead>
+        <tbody>
+          <tr><td class="mono">Name</td><td>String</td><td>No</td></tr>
+          <tr><td class="mono">Age</td><td>Integer, 0–120</td><td>Yes</td></tr>
+          <tr><td class="mono">YearsOfDiabetes</td><td>Integer ≥ 0</td><td>Yes</td></tr>
+          <tr><td class="mono">BlurredVision</td><td>Yes / No</td><td>Yes</td></tr>
+          <tr><td class="mono">SugarControl</td><td>Good / Poor</td><td>Yes</td></tr>
+          <tr><td class="mono">RetinalStatus</td><td>String, entered by user</td><td>No</td></tr>
+        </tbody></table></div>
+      <p style="margin-top:14px;color:var(--muted);font-size:.92rem">The program performs a fixed number of comparisons and has no loops, so the same inputs always give the same output, instantly.</p>
+    </div>
+  </div>
+</section>
+
+<section id="try">
+  <div class="head"><p class="eyebrow">Live demo</p><h2>Run a screening and read the reasons</h2>
+  <p class="lead">This page runs the same four rules as the report's Python program. Fill in the patient details and the result appears here. Nothing you enter leaves your browser.</p></div>
+  <div class="bench">
+    <form id="f" novalidate>
+      <label for="name">Patient name<input id="name" placeholder="Optional" autocomplete="off"></label>
+      <div class="f2">
+        <label for="age">Age (years)<input id="age" type="number" inputmode="numeric" placeholder="0 to 120" min="0" max="120"><span class="err" id="e-age"></span></label>
+        <label for="yrs">Years with diabetes<input id="yrs" type="number" inputmode="numeric" placeholder="0 or more" min="0"><span class="err" id="e-yrs"></span></label>
+      </div>
+      <div class="f2">
+        <label for="blur">Blurred vision<select id="blur"><option value="" selected>Select</option><option>Yes</option><option>No</option></select></label>
+        <label for="sug">Blood sugar control<select id="sug"><option value="" selected>Select</option><option>Good</option><option>Poor</option></select></label>
+      </div>
+      <label for="ret">Retinal image status (recorded, not scored)<select id="ret"><option value="" selected>Select</option><option>Normal</option><option>Abnormal</option><option>Not taken</option></select></label>
+    </form>
+    <div class="out" aria-live="polite">
+      <p id="empty" style="color:var(--muted);font-size:1.05rem;align-self:center">No result yet. Enter age, years with diabetes, blurred vision and blood sugar control to see the score, the points behind it and the recommendation.</p>
+      <div id="result" hidden style="display:grid;gap:20px">
+      <div class="verdict"><div class="big" id="res"></div><div class="score">score <b id="sc">0</b> / 5</div></div>
+      <div style="position:relative;padding-top:20px"><span class="thr-tag">threshold 3</span><div class="meter" id="meter"><span class="thr"></span></div></div>
+      <div class="brk" id="brk"></div>
+      <p class="reason"><b>Reason</b><span id="why"></span></p>
+      <p class="rec"><b class="mono" style="font-size:.72rem;letter-spacing:.1em;text-transform:uppercase;display:block">Recommendation</b>Consult a healthcare professional. This is a screening indication, not a diagnosis, and a LOW RISK result cannot rule out diabetic retinopathy.</p>
+      <p class="recorded" id="rec"></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="tests">
+  <div class="head"><p class="eyebrow">Testing</p><h2>Ten cases and all sixteen combinations</h2>
+  <p class="lead">Boundary values were tested on purpose: age exactly 50, a score exactly at 3, and values just below each limit. The expected column comes from the report. The result column is computed live by this page.</p></div>
+  <div class="tbl"><table>
+    <thead><tr><th>Case</th><th class="num">Age</th><th class="num">Years</th><th>Blurred</th><th>Sugar</th><th class="num">Score</th><th>Result</th><th>Purpose</th><th>Match</th></tr></thead>
+    <tbody id="cases"></tbody></table></div>
+
+  <h3 style="margin-top:64px">Every possible input pattern</h3>
+  <p class="combo-note" style="margin-top:10px">Each rule is either met (Y) or not (N), so there are only 16 patterns. Eight reach the threshold. Blurred vision alone scores 2 and stays LOW RISK, but blurred vision plus any one other factor reaches 3. The row matching your demo patient is highlighted.</p>
+  <div class="tbl"><table>
+    <thead><tr><th class="c">Age ≥ 50</th><th class="c">Years ≥ 10</th><th class="c">Blurred vision</th><th class="c">Poor sugar</th><th class="num">Score</th><th>Result</th></tr></thead>
+    <tbody id="combos"></tbody></table></div>
+</section>
+
+<section id="process">
+  <div class="head"><p class="eyebrow">How it was built</p><h2>Two sprints, eight tasks, all done</h2>
+  <p class="lead">Team TechTonic used a lightweight Scrum approach [5][6]. Requirements became clearer through discussion, and short cycles with review made changes cheap.</p></div>
+  <div class="stack">
+    <div class="sprints">
+      <div class="sprint"><h3>Sprint 1</h3><div class="n"><span>4 of 4 tasks</span><span>100%</span></div><div class="bar"><i></i></div>
+        <ul><li>Problem analysis</li><li>Patient data input (variables)</li><li>Risk score rules and threshold</li><li>Flowchart</li></ul></div>
+      <div class="sprint"><h3>Sprint 2</h3><div class="n"><span>4 of 4 tasks</span><span>100%</span></div><div class="bar"><i></i></div>
+        <ul><li>Algorithm and pseudocode</li><li>Explanation of result</li><li>Testing with sample cases</li><li>Presentation and report</li></ul></div>
+    </div>
+    <div>
+      <h3>Product backlog</h3>
+      <div class="tbl"><table>
+        <thead><tr><th>Item</th><th>Priority</th><th>User story</th><th>Status</th></tr></thead>
+        <tbody>
+          <tr><td>Problem analysis</td><td>High</td><td>As a team, we want to understand the problem so that the program meets a real need.</td><td><span class="chip lo">Completed</span></td></tr>
+          <tr><td>Patient data input</td><td>High</td><td>As a health worker, I want to enter patient details so that the record is complete.</td><td><span class="chip lo">Completed</span></td></tr>
+          <tr><td>Risk score and classification</td><td>High</td><td>As a health worker, I want a clear risk category so that I can decide on follow-up.</td><td><span class="chip lo">Completed</span></td></tr>
+          <tr><td>Explanation of result</td><td>High</td><td>As a patient, I want to see the reason for the result so that I can trust it.</td><td><span class="chip lo">Completed</span></td></tr>
+          <tr><td>Flowchart and pseudocode</td><td>Medium</td><td>As a developer, I want the logic documented so that it can be reviewed.</td><td><span class="chip lo">Completed</span></td></tr>
+          <tr><td>Testing with sample cases</td><td>Medium</td><td>As a tester, I want to check boundary values so that results are correct.</td><td><span class="chip lo">Completed</span></td></tr>
+          <tr><td>Retinal image analysis</td><td>Low</td><td>As a clinician, I want retinal images analysed automatically so that screening is reliable.</td><td><span class="chip neutral">Planned</span></td></tr>
+        </tbody></table></div>
+    </div>
+    <div>
+      <h3>Definition of Done</h3>
+      <ul class="dod">
+        <li>Completed and reviewed by at least one other team member.</li>
+        <li>Logic is consistent across the algorithm, pseudocode and flowchart.</li>
+        <li>Checked with sample inputs, including boundary values.</li>
+        <li>The related part of the report is written and updated.</li>
+      </ul>
+    </div>
+    <div class="two">
+      <div><h3 style="margin-bottom:14px">Sprint review feedback</h3>
+        <p style="color:var(--muted)">Reviewers asked that the output show the reason for the result, not only the category, and that limitations be stated clearly. Both changes went into the final version.</p></div>
+      <div><h3 style="margin-bottom:14px">Retrospective</h3>
+        <p style="color:var(--muted)"><b style="color:var(--fg)">Went well:</b> a clear division of tasks, and drawing the flowchart before the pseudocode so all four members agreed on the logic.</p>
+        <p style="color:var(--muted);margin-top:10px"><b style="color:var(--fg)">To improve:</b> write precise conditions and test boundary values, such as age exactly 50, earlier to reduce rework.</p></div>
+    </div>
+    <div>
+      <h3>Project risks and how they were handled</h3>
+      <div class="tbl"><table>
+        <thead><tr><th>Risk</th><th>Impact</th><th>Action taken</th></tr></thead>
+        <tbody>
+          <tr><td>Unclear risk rules</td><td>Members understand the rules differently.</td><td>Rules written as precise conditions with points and a threshold.</td></tr>
+          <tr><td>Result mistaken for a diagnosis</td><td>Users may rely on a prototype for medical decisions.</td><td>Limits and a consult recommendation appear in every output.</td></tr>
+          <tr><td>Logic mismatch between documents</td><td>Algorithm, pseudocode and flowchart disagree.</td><td>Cross-checked as part of the Definition of Done.</td></tr>
+          <tr><td>Limited time</td><td>Tasks left incomplete at submission.</td><td>Two sprints with a small number of tasks each.</td></tr>
+        </tbody></table></div>
+    </div>
+  </div>
+</section>
+
+<section id="ethics">
+  <div class="head"><p class="eyebrow">Responsible use</p><h2>A learning prototype, not a medical device</h2>
+  <p class="lead">For health software, saying clearly what the tool cannot do matters as much as any feature.</p></div>
+  <div class="cards4">
+    <div class="card"><h3>Not a diagnosis</h3><p>The output is a screening indication and never a medical diagnosis.</p></div>
+    <div class="card"><h3>Privacy</h3><p>Names and health details are personal data. A real system must store them securely and only with consent.</p></div>
+    <div class="card"><h3>Fairness</h3><p>The rules must be validated on the populations where the tool will be used, so no group is under- or over-estimated.</p></div>
+    <div class="card"><h3>Human oversight</h3><p>A trained health worker or doctor makes the final decision and arranges follow-up.</p></div>
+  </div>
+  <div class="limits"><h3>Known limitations</h3><ul>
+    <li>The points and threshold are a hand-written rule set and are not clinically validated.</li>
+    <li>Retinal image status is typed in by the user. The program does not analyse retinal photographs.</li>
+    <li>A LOW RISK result cannot rule out diabetic retinopathy. Blurred vision still needs medical attention.</li>
+    <li>Fixed thresholds can place a patient aged 49 with 9 years of diabetes on the other side of a boundary from one aged 50 with 10.</li>
+  </ul></div>
+</section>
+
+<section id="team">
+  <div class="head"><p class="eyebrow">Team TechTonic</p><h2>Four students, one shared backlog</h2>
+  <p class="lead">Department of Information Technology, Sri Krishna College of Engineering and Technology, 2026–2027. In this four-member team the Product Owner and Scrum Master also worked as developers.</p></div>
+  <div class="team">
+    <div class="person"><span class="role">Product Owner</span><h3>Suba Harshni P</h3><span class="reg">26IT367</span><p>Defined the requirement, prioritised the backlog and accepted completed work.</p></div>
+    <div class="person"><span class="role">Scrum Master</span><h3>Shanmathi S</h3><span class="reg">26IT344</span><p>Organised sprint meetings, tracked progress and removed obstacles.</p></div>
+    <div class="person"><span class="role">Scrum Master</span><h3>Sonalika S</h3><span class="reg">26IT360</span><p>Organised sprint meetings, tracked progress and removed obstacles.</p></div>
+    <div class="person"><span class="role">Development Team</span><h3>Sanjeev Saren M N</h3><span class="reg">26IT326</span><p>Designed the flowchart and pseudocode, tested the logic and prepared the report.</p></div>
+  </div>
+
+  <div style="margin-top:72px" class="head"><p class="eyebrow">What comes next</p><h2>Future enhancements</h2></div>
+  <div class="future">
+    <div class="card"><p>Integrate a validated retinal-image model [2] with visual explanations such as heat maps [3], tested with clinicians.</p></div>
+    <div class="card"><p>Validate the risk points and threshold against clinical data. Add a local-language interface with privacy safeguards.</p></div>
+    <div class="card"><p>Add blood sugar readings and blood pressure as inputs, and store records securely to follow a patient over time.</p></div>
+    <div class="card"><p>Build a simple web or mobile interface that works with limited internet so health workers in villages can use it.</p></div>
+  </div>
+
+  <div style="margin-top:72px">
+    <h3 style="margin-bottom:16px">Glossary and references</h3>
+    <details><summary>Glossary</summary><div class="in">
+      <p><b>Diabetic retinopathy (DR)</b>: damage to the blood vessels of the retina caused by long-term diabetes; it can lead to vision loss.</p>
+      <p><b>Screening</b>: checking people without a confirmed diagnosis to find those who may need further examination.</p>
+      <p><b>Explainable AI</b>: methods that make the reasoning behind an automated result understandable to people.</p>
+      <p><b>Threshold</b>: the score (here 3) at which the category changes from LOW RISK to HIGH RISK.</p>
+      <p><b>Sprint</b>: a short, fixed period in which the team completes selected backlog items.</p>
+      <p><b>User story</b>: a short description of a feature from the user's point of view.</p>
+    </div></details>
+    <details><summary>References</summary><div class="in"><ol class="refs" style="padding-left:20px;list-style:decimal">
+      <li>V. Gulshan et al., "Performance of a Deep-Learning Algorithm vs Manual Grading for Detecting Diabetic Retinopathy in India," JAMA Ophthalmology, vol. 137, no. 9, pp. 987–993, 2019. <a href="https://jamanetwork.com/journals/jamaophthalmology/fullarticle/2734990">Link</a></li>
+      <li>V. Gulshan et al., "Development and Validation of a Deep Learning Algorithm for Detection of Diabetic Retinopathy in Retinal Fundus Photographs," JAMA, vol. 316, no. 22, pp. 2402–2410, 2016.</li>
+      <li>R. R. Selvaraju et al., "Grad-CAM: Visual Explanations from Deep Networks via Gradient-based Localization," ICCV, 2017. <a href="https://arxiv.org/abs/1610.02391">arXiv</a></li>
+      <li>M. T. Ribeiro, S. Singh and C. Guestrin, "'Why Should I Trust You?': Explaining the Predictions of Any Classifier," ACM SIGKDD, 2016. <a href="https://arxiv.org/abs/1602.04938">arXiv</a></li>
+      <li>K. Beck et al., "Manifesto for Agile Software Development," 2001. <a href="https://agilemanifesto.org">agilemanifesto.org</a></li>
+      <li>K. Schwaber and J. Sutherland, "The Scrum Guide," 2020. <a href="https://scrumguides.org/scrum-guide.html">scrumguides.org</a></li>
+      <li>C. P. Wilkinson et al., "Proposed International Clinical Diabetic Retinopathy and Diabetic Macular Edema Disease Severity Scales," Ophthalmology, vol. 110, no. 9, 2003.</li>
+      <li>F. Doshi-Velez and B. Kim, "Towards A Rigorous Science of Interpretable Machine Learning," arXiv:1702.08608, 2017. <a href="https://arxiv.org/abs/1702.08608">arXiv</a></li>
+    </ol></div></details>
+  </div>
+</section>
+</main>
+
+<footer><div class="wrap">Explainable AI for Diabetic Retinopathy Screening in Rural India · Team TechTonic · Course 26CS101 Software Development Practices · November 2026.<br>Educational prototype. Not a diagnostic tool. Always consult a healthcare professional.</div></footer>
+
+<script>
+(function(){
+  var $=function(id){return document.getElementById(id)};
+  var RULES=[
+    {k:'age',label:'Age ≥ 50',pts:1,test:function(p){return p.age>=50}},
+    {k:'yrs',label:'Diabetes duration ≥ 10 years',pts:1,test:function(p){return p.yrs>=10}},
+    {k:'blur',label:'Blurred vision = Yes',pts:2,test:function(p){return p.blur==='Yes'}},
+    {k:'sug',label:'Blood sugar control = Poor',pts:1,test:function(p){return p.sug==='Poor'}}
+  ];
+  function calc(p){
+    var s=0,m=[];
+    RULES.forEach(function(r){var ok=r.test(p);if(ok)s+=r.pts;m.push(ok)});
+    return {score:s,met:m,high:s>=3};
+  }
+
+  /* demo */
+  var meter=$('meter');
+  for(var i=0;i<5;i++){var e=document.createElement('i');meter.appendChild(e)}
+  ['name','age','yrs','blur','sug','ret'].forEach(function(id){$(id).addEventListener('input',render);$(id).addEventListener('change',render)});
+  $('f').addEventListener('submit',function(e){e.preventDefault()});
+
+  function valid(){
+    var a=$('age').value.trim(),y=$('yrs').value.trim(),ok=true;
+    var an=Number(a),yn=Number(y);
+    if(a===''){$('e-age').textContent='';ok=false}else if(!Number.isInteger(an)||an<0||an>120){$('e-age').textContent='Enter a whole number from 0 to 120.';ok=false}else $('e-age').textContent='';
+    if(y===''){$('e-yrs').textContent='';ok=false}else if(!Number.isInteger(yn)||yn<0){$('e-yrs').textContent='Enter a whole number, 0 or more.';ok=false}else $('e-yrs').textContent='';
+    if(!$('blur').value||!$('sug').value) ok=false;
+    return ok?{age:an,yrs:yn,blur:$('blur').value,sug:$('sug').value}:null;
+  }
+  var lastMatch=-1;
+  function render(){
+    var p=valid();
+    $('empty').hidden=!!p; $('result').hidden=!p;
+    if(!p){document.querySelectorAll('#combos tr').forEach(function(tr){tr.className=''});return}
+    var r=calc(p);
+    var res=$('res');res.textContent=r.high?'HIGH RISK':'LOW RISK';res.className='big '+(r.high?'hi':'lo');
+    $('sc').textContent=r.score;
+    var segs=meter.querySelectorAll('i');segs.forEach(function(s,i){s.className=i<r.score?'on':''});
+    var h='';
+    RULES.forEach(function(rule,i){
+      h+='<div class="'+(r.met[i]?'met':'miss')+'"><span>'+rule.label+'</span><span class="pt">'+(r.met[i]?'+'+rule.pts:'0')+'</span></div>';
+    });
+    $('brk').innerHTML=h;
+    $('why').textContent=r.high?'Multiple risk factors detected.':'Fewer risk factors detected.';
+    var nm=$('name').value.trim()||'Patient';
+    $('rec').textContent='Recorded: '+nm+', age '+p.age+', '+p.yrs+' yr diabetes, blurred vision '+p.blur+', sugar '+p.sug+', retinal image '+($('ret').value||'not entered')+'.';
+    /* highlight combo */
+    var idx=(r.met[0]?8:0)+(r.met[1]?4:0)+(r.met[2]?2:0)+(r.met[3]?1:0);
+    document.querySelectorAll('#combos tr').forEach(function(tr,i){tr.className=i===idx?'hl':''});
+  }
+
+  /* combos */
+  var cb='';
+  for(var n=0;n<16;n++){
+    var bits=[(n>>3)&1,(n>>2)&1,(n>>1)&1,n&1];
+    var sc=bits[0]+bits[1]+bits[2]*2+bits[3];
+    cb+='<tr>'+bits.map(function(b){return '<td class="yn '+(b?'y':'n')+'">'+(b?'Y':'N')+'</td>'}).join('')+'<td class="num">'+sc+'</td><td><span class="chip '+(sc>=3?'hi':'lo')+'">'+(sc>=3?'HIGH RISK':'LOW RISK')+'</span></td></tr>';
+  }
+  $('combos').innerHTML=cb;
+
+  /* test cases (expected values from the report) */
+  var T=[
+    [1,'1 (Kumar)',20,1,'Yes','Good',2,'LOW','Example from the presentation; blurred vision alone'],
+    [2,'2',55,12,'No','Poor',3,'HIGH','Score exactly at the threshold'],
+    [3,'3',45,3,'No','Good',0,'LOW','No risk factor present'],
+    [4,'4',62,15,'Yes','Poor',5,'HIGH','All factors present (maximum score)'],
+    [5,'5',50,2,'Yes','Good',3,'HIGH','Boundary value: age exactly 50'],
+    [6,'6',49,9,'No','Good',0,'LOW','Just below the age and duration limits'],
+    [7,'7',50,10,'No','Good',2,'LOW','Both limits met exactly, no symptom'],
+    [8,'8',70,20,'No','Poor',3,'HIGH','Long-standing diabetes without symptoms'],
+    [9,'9',30,5,'Yes','Poor',3,'HIGH','Young patient with symptom and poor control'],
+    [10,'10',0,0,'No','Good',0,'LOW','Minimum values']
+  ];
+  var ch='';
+  T.forEach(function(t){
+    var r=calc({age:t[2],yrs:t[3],blur:t[4],sug:t[5]});
+    var ok=r.score===t[6]&&(r.high?'HIGH':'LOW')===t[7];
+    ch+='<tr><td>'+t[1]+'</td><td class="num">'+t[2]+'</td><td class="num">'+t[3]+'</td><td>'+t[4]+'</td><td>'+t[5]+'</td><td class="num">'+r.score+'</td><td><span class="chip '+(r.high?'hi':'lo')+'">'+(r.high?'HIGH RISK':'LOW RISK')+'</span></td><td>'+t[8]+'</td><td style="color:var(--'+(ok?'ok':'warn')+');font-weight:600">'+(ok?'✓ Pass':'✗ Fail')+'</td></tr>';
+  });
+  $('cases').innerHTML=ch;
+  render();
+
+  /* theme toggle */
+  var root=document.documentElement;
+  $('themebtn').addEventListener('click',function(){
+    var dark=root.getAttribute('data-theme')==='dark'||(!root.getAttribute('data-theme')&&matchMedia('(prefers-color-scheme: dark)').matches);
+    root.setAttribute('data-theme',dark?'light':'dark');
+  });
+})();
+</script>
+
+</body></html>
